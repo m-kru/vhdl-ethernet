@@ -12,19 +12,19 @@ package xgmii_checker is
   -- The checker state can change within a single word.
   -- This means that seemingly unrelated errors can be asserted in the same clock cycle.
   -- For example, in the case of the two invalid control bytes within the frame state,
-  -- the first byte might assert the frame_invalid_termination and the second byte might
+  -- the first byte might assert the frame_invalid_terminate and the second byte might
   -- assert idle_invalid_byte if it is not /I/.
   type xgmii_checker_t is record
     -- Configuration elements
     REPORT_PREFIX : string; -- Optional REPORT_PREFIX used in report messages.
     -- Output elements
-    invalid_idle_byte       : std_logic_vector(3 downto 0); -- Invalid byte value in idle state
-    invalid_idle_ctrl       : std_logic_vector(3 downto 0); -- Invalid control bit value in idle state
-    start_byte_shift        : std_logic_vector(3 downto 1); -- Start byte detected on line other than 0
-    invalid_preamble_byte   : std_logic_vector(3 downto 0); -- Invalid preamble byte value
-    invalid_preamble_ctrl   : std_logic_vector(3 downto 0); -- Invalid preamble control bit value
-    invalid_frame_terminate : std_logic_vector(3 downto 0); -- Unexpected control byte in a frame word
-    invalid_sfd             : std_logic; -- Expected SFD value is invalid
+    idle_invalid_byte       : std_logic_vector(3 downto 0); -- Invalid byte value in idle state
+    idle_invalid_ctrl       : std_logic_vector(3 downto 0); -- Invalid control bit value in idle state
+    idle_start_byte_shift   : std_logic_vector(3 downto 1); -- Start byte detected on line other than 0
+    preamble_invalid_byte   : std_logic_vector(3 downto 0); -- Invalid preamble byte value
+    preamble_invalid_ctrl   : std_logic_vector(3 downto 0); -- Invalid preamble control bit value
+    preamble_invalid_sfd    : std_logic; -- Expected SFD value is invalid
+    frame_invalid_terminate : std_logic_vector(3 downto 0); -- Unexpected control byte in a frame word
     too_short_tx_ifg        : std_logic; -- Tx inter-frame gap is too short (< 9)
     too_short_rx_ifg        : std_logic; -- Rx inter-frame gap is too short (< 5)
     -- Internal elements
@@ -58,17 +58,17 @@ package body xgmii_checker is
   ) return xgmii_checker_t is
   begin
     return (
-      REPORT_PREFIX         => REPORT_PREFIX,
-      invalid_idle_byte     => (others => '0'),
-      invalid_idle_ctrl     => (others => '0'),
-      start_byte_shift      => (others => '0'),
-      invalid_preamble_byte => (others => '0'),
-      invalid_preamble_ctrl => (others => '0'),
-      invalid_frame_terminate    => (others => '0'),
-      invalid_sfd           => '0',
-      too_short_tx_ifg      => '0',
-      too_short_rx_ifg      => '0',
-      state => IDLE
+      REPORT_PREFIX           => REPORT_PREFIX,
+      idle_invalid_byte       => (others => '0'),
+      idle_invalid_ctrl       => (others => '0'),
+      idle_start_byte_shift   => (others => '0'),
+      preamble_invalid_byte   => (others => '0'),
+      preamble_invalid_ctrl   => (others => '0'),
+      preamble_invalid_sfd    => '0',
+      frame_invalid_terminate => (others => '0'),
+      too_short_tx_ifg        => '0',
+      too_short_rx_ifg        => '0',
+      state                   => IDLE
     );
   end function;
 
@@ -78,15 +78,15 @@ package body xgmii_checker is
   begin
     return "(" & LF &
       indent & "  REPORT_PREFIX           => """  & checker.REPORT_PREFIX                      & """," & LF &
-      indent & "  invalid_idle_byte       => b""" & to_string(checker.invalid_idle_byte)       & """," & LF &
-      indent & "  invalid_idle_ctrl       => b""" & to_string(checker.invalid_idle_ctrl)       & """," & LF &
-      indent & "  start_byte_shift        => b""" & to_string(checker.start_byte_shift)        & """," & LF &
-      indent & "  invalid_preamble_byte   => b""" & to_string(checker.invalid_preamble_byte)   & """," & LF &
-      indent & "  invalid_preamble_ctrl   => b""" & to_string(checker.invalid_preamble_ctrl)   & """," & LF &
-      indent & "  invalid_frame_terminate => b""" & to_string(checker.invalid_frame_terminate) & """," & LF &
-      indent & "  invalid_sfd             => '"   & to_string(checker.invalid_sfd)             & "'," & LF &
-      indent & "  too_short_tx_ifg        => '"   & to_string(checker.too_short_tx_ifg)        & "'," & LF &
-      indent & "  too_short_rx_ifg        => '"   & to_string(checker.too_short_rx_ifg)        & "'," & LF &
+      indent & "  idle_invalid_byte       => b""" & to_string(checker.idle_invalid_byte)       & """," & LF &
+      indent & "  idle_invalid_ctrl       => b""" & to_string(checker.idle_invalid_ctrl)       & """," & LF &
+      indent & "  idle_start_byte_shift   => b""" & to_string(checker.idle_start_byte_shift)   & """," & LF &
+      indent & "  preamble_invalid_byte   => b""" & to_string(checker.preamble_invalid_byte)   & """," & LF &
+      indent & "  preamble_invalid_ctrl   => b""" & to_string(checker.preamble_invalid_ctrl)   & """," & LF &
+      indent & "  preamble_invalid_sfd    => '"   & to_string(checker.preamble_invalid_sfd)    & "',"  & LF &
+      indent & "  frame_invalid_terminate => b""" & to_string(checker.frame_invalid_terminate) & """," & LF &
+      indent & "  too_short_tx_ifg        => '"   & to_string(checker.too_short_tx_ifg)        & "',"  & LF &
+      indent & "  too_short_rx_ifg        => '"   & to_string(checker.too_short_rx_ifg)        & "',"  & LF &
       indent & "  state                   => "    & state_t'image(checker.state) & LF &
       indent & ")";
   end function;
@@ -106,7 +106,7 @@ package body xgmii_checker is
     variable ck : xgmii_checker_t(REPORT_PREFIX(checker.REPORT_PREFIX'range)) := checker;
   begin
     if byte /= XGMII_IDLE_BYTE then
-      ck.invalid_idle_byte(lane) := '1';
+      ck.idle_invalid_byte(lane) := '1';
       report ck.REPORT_PREFIX &
         "invalid idle byte on lane " & to_string(lane) &
         ", got x""" & to_hstring(byte) & """, want x""" & to_hstring(XGMII_IDLE_BYTE) & """"
@@ -124,7 +124,7 @@ package body xgmii_checker is
     variable ck : xgmii_checker_t(REPORT_PREFIX(checker.REPORT_PREFIX'range)) := checker;
   begin
     if byte /= PREAMBLE_BYTE then
-      ck.invalid_preamble_byte(lane) := '1';
+      ck.preamble_invalid_byte(lane) := '1';
       report ck.REPORT_PREFIX &
         "invalid preamble byte on lane " & to_string(lane) &
         ", got x""" & to_hstring(byte) & """, want x""" & to_hstring(PREAMBLE_BYTE) & """"
@@ -145,7 +145,7 @@ package body xgmii_checker is
     -- Start byte shift detection
     for i in 1 to 3 loop
       if ctrl(i) = '1' and data(i * 8 + 7 downto i * 8) = XGMII_START_BYTE then
-        ck.start_byte_shift(i) := '1';
+        ck.idle_start_byte_shift(i) := '1';
         report ck.REPORT_PREFIX &
           "start byte detected on lane " & to_string(i)
           severity error;
@@ -156,7 +156,7 @@ package body xgmii_checker is
       -- Lanes 1 to 3 shall carry preamble data
       for i in 1 to 3 loop
         if ctrl(i) /= '0' then
-          ck.invalid_preamble_ctrl(i) := '1';
+          ck.preamble_invalid_ctrl(i) := '1';
           report ck.REPORT_PREFIX &
             "invalid preamble control on lane " & to_string(i) &
             ", got '" & to_string(ctrl(i)) & "', want '0'"
@@ -169,7 +169,7 @@ package body xgmii_checker is
     else
       for i in ctrl'range loop
         if ctrl(i) /= '1' then
-          ck.invalid_idle_ctrl(i) := '1';
+          ck.idle_invalid_ctrl(i) := '1';
           report ck.REPORT_PREFIX &
             "control bit " & to_string(i) & ", invalid value in idle state, " &
             "got '" & to_string(ctrl(i)) & "' want '1'"
@@ -198,7 +198,7 @@ package body xgmii_checker is
     end loop;
 
     if sfd /= SFD_BYTE then
-      ck.invalid_sfd := '1';
+      ck.preamble_invalid_sfd := '1';
       report ck.REPORT_PREFIX &
         "invalid SFD on lane 3, got x""" & to_hstring(sfd) &
         """, want x""" & to_hstring(SFD_BYTE) & """"
@@ -234,7 +234,7 @@ package body xgmii_checker is
           else
             -- According to clause 46.1.7.5.3 invalid control byte during frame shall terminate.
             terminated := true;
-            ck.invalid_frame_terminate(i) := '1';
+            ck.frame_invalid_terminate(i) := '1';
             report ck.REPORT_PREFIX &
               "invalid frame control byte on lane " & to_string(i) &
               ", got x""" & to_hstring(byte) & """"

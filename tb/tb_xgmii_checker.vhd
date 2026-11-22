@@ -39,7 +39,7 @@ begin
     -- Invalid control bit value in idle state
     --
     ck := clock(ck, XGMII_IDLE_WORD, b"1101");
-    assert ck.invalid_idle_ctrl = b"0010"
+    assert ck.idle_invalid_ctrl = b"0010"
       report "invalid control in idle not detected" & LF & to_debug(ck)
       severity failure;
     ck := reset_and_assert(ck);
@@ -49,7 +49,7 @@ begin
     --
 
     ck := clock(ck, XGMII_IDLE_BYTE & x"00" & XGMII_IDLE_BYTE & x"FF", b"1111");
-    assert ck.invalid_idle_byte = b"0101"
+    assert ck.idle_invalid_byte = b"0101"
       report "invalid idle bytes not detected on lanes 0 and 2" & LF & to_debug(ck)
       severity failure;
     ck := reset_and_assert(ck);
@@ -62,7 +62,7 @@ begin
       PREAMBLE_BYTE & XGMII_START_BYTE & XGMII_IDLE_BYTE & XGMII_IDLE_BYTE ,
       b"1111"
     );
-    assert ck.start_byte_shift = b"010"
+    assert ck.idle_start_byte_shift = b"010"
       report "start byte shift not detected" & LF & to_debug(ck)
       severity failure;
     ck := reset_and_assert(ck);
@@ -75,7 +75,7 @@ begin
       XGMII_IDLE_BYTE & PREAMBLE_BYTE & PREAMBLE_BYTE & XGMII_START_BYTE,
       b"0001"
     );
-    assert ck.invalid_preamble_byte = b"1000"
+    assert ck.preamble_invalid_byte = b"1000"
       report "invalid preamble byte in first word not detected" & LF & to_debug(ck)
       severity failure;
     ck := reset_and_assert(ck);
@@ -84,10 +84,10 @@ begin
     -- Invalid preamble control in first word
     --
     ck := clock(ck, XGMII_START_WORD, b"0101");
-    assert ck.invalid_preamble_ctrl = b"0100"
+    assert ck.preamble_invalid_ctrl = b"0100"
       report "invalid preamble control in first word not detected" & LF & to_debug(ck)
       severity failure;
-    assert ck.invalid_idle_ctrl = b"0000"
+    assert ck.idle_invalid_ctrl = b"0000"
       report "malformed start word detected as idle" & LF & to_debug(ck)
       severity failure;
     ck := reset_and_assert(ck);
@@ -99,17 +99,17 @@ begin
     assert ck.state = PREAMBLE
       report "invalid value after XGMII_START_WORD" & LF & to_debug(ck)
       severity failure;
-    assert ck.invalid_idle_ctrl = b"0000" and ck.invalid_preamble_ctrl = b"0000"
+    assert ck.idle_invalid_ctrl = b"0000" and ck.preamble_invalid_ctrl = b"0000"
       report "valid start word detected as invalid" & LF & to_debug(ck)
       severity failure;
-    assert ck.invalid_idle_byte = b"0000"
+    assert ck.idle_invalid_byte = b"0000"
       report "valid start word flagged for invalid idle bytes" & LF & to_debug(ck)
       severity failure;
     ck := clock(ck, SFD_BYTE & PREAMBLE_BYTE & PREAMBLE_BYTE & XGMII_START_BYTE, b"0000");
-    assert ck.invalid_preamble_byte = b"0001"
+    assert ck.preamble_invalid_byte = b"0001"
       report "invalid preamble byte in second word not detected" & LF & to_debug(ck)
       severity failure;
-    assert ck.invalid_sfd = '0'
+    assert ck.preamble_invalid_sfd = '0'
       report "valid SFD flagged as invalid" & LF & to_debug(ck)
       severity failure;
     ck := reset_and_assert(ck);
@@ -119,7 +119,7 @@ begin
     --
     ck := clock(ck, XGMII_START_WORD, b"0001");
     ck := clock(ck, PREAMBLE_BYTE & PREAMBLE_BYTE & PREAMBLE_BYTE & PREAMBLE_BYTE, b"0000");
-    assert ck.invalid_sfd = '1'
+    assert ck.preamble_invalid_sfd = '1'
       report "invalid SFD not detected" & LF & to_debug(ck)
       severity failure;
     ck := reset_and_assert(ck);
@@ -130,14 +130,14 @@ begin
     ck := clock(ck, XGMII_START_WORD, b"0001");
     ck := clock(ck, XGMII_PREAMBLE_WORD, b"0000");
     ck := clock(ck, x"FDFEFB07", b"0000");
-    assert ck.state = FRAME and ck.invalid_frame_terminate = b"0000"
+    assert ck.state = FRAME and ck.frame_invalid_terminate = b"0000"
       report "payload bytes flagged as invalid frame terminate" & LF & to_debug(ck)
       severity failure;
     ck := clock(ck, XGMII_IDLE_BYTE & XGMII_IDLE_BYTE & XGMII_START_BYTE & x"11", b"1110");
-    assert ck.invalid_frame_terminate = b"0010"
+    assert ck.frame_invalid_terminate = b"0010"
       report "invalid frame terminate not detected on lane 1" & LF & to_debug(ck)
       severity failure;
-    assert ck.invalid_idle_byte = b"0000"
+    assert ck.idle_invalid_byte = b"0000"
       report "idle bytes after invalid terminate are ok" & LF & to_debug(ck)
       severity failure;
     ck := reset_and_assert(ck);
@@ -148,7 +148,7 @@ begin
     ck := clock(ck, XGMII_START_WORD, b"0001");
     ck := clock(ck, SFD_BYTE & PREAMBLE_BYTE & PREAMBLE_BYTE & PREAMBLE_BYTE, b"0000");
     ck := clock(ck, x"0707" & XGMII_TRANSMIT_ERROR_BYTE & x"AB" , b"0010");
-    assert ck.state = FRAME and ck.invalid_frame_terminate = b"0000"
+    assert ck.state = FRAME and ck.frame_invalid_terminate = b"0000"
       report "valid error control word flagged as invalid" & LF & to_debug(ck)
       severity failure;
     ck := clock(ck, XGMII_IDLE_BYTE & XGMII_IDLE_BYTE & XGMII_IDLE_BYTE & XGMII_TERMINATE_BYTE, b"1111");
