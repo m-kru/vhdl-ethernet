@@ -1,0 +1,90 @@
+library ieee;
+  use ieee.std_logic_1164.all;
+
+library lethernet;
+  use lethernet.ethernet.all;
+  use lethernet.xgmii_checker.all;
+
+entity tb_xgmii_checker is
+end entity;
+
+architecture test of tb_xgmii_checker is
+begin
+
+  main : process
+    constant PREFIX : string := "checker prefix: ";
+    constant CK_NO_ERRORS : xgmii_checker_t := init(PREFIX);
+    variable ck : xgmii_checker_t(REPORT_PREFIX(CK_NO_ERRORS.REPORT_PREFIX'range)) := CK_NO_ERRORS;
+
+    function reset_and_assert (checker : xgmii_checker_t) return xgmii_checker_t is
+      constant ck : xgmii_checker_t := reset(checker);
+    begin
+      assert ck = CK_NO_ERRORS
+        report "invalid value after reset" & LF & to_debug(ck)
+        severity failure;
+      return ck;
+    end function;
+
+  begin
+    assert CK_NO_ERRORS.REPORT_PREFIX = PREFIX
+      report "init did not preserve the configured report prefix"
+      severity failure;
+
+    ck := clock(ck, XGMII_IDLE_WORD, b"1111", clear => '1');
+    assert ck = CK_NO_ERRORS
+      report "clock with clear did not reset the checker"
+      severity failure;
+
+    --
+    -- Invalid control bit value in idle state
+    --
+
+    ck := clock(ck, XGMII_IDLE_WORD, b"1101");
+    assert ck.invalid_idle_ctrl = b"0010"
+      report "invalid control in idle not detected" & LF & to_debug(ck)
+      severity failure;
+    ck := reset_and_assert(ck);
+
+    --
+    -- Start byte shift
+    --
+
+    ck := clock(
+      ck,
+      PREAMBLE_BYTE & XGMII_START_BYTE & XGMII_IDLE_BYTE & XGMII_IDLE_BYTE ,
+      b"1111"
+    );
+    assert ck.start_byte_shift = b"010"
+      report "start byte shift not detected" & LF & to_debug(ck)
+      severity failure;
+    ck := reset_and_assert(ck);
+
+    --
+    -- Invalid preamble byte in first word
+    --
+
+    ck := clock(
+      ck,
+      XGMII_IDLE_BYTE & PREAMBLE_BYTE & PREAMBLE_BYTE & XGMII_START_BYTE,
+      b"1111"
+    );
+    assert ck.invalid_preamble_byte = b"1000"
+      report "invalid preamble byte in first word not detected" & LF & to_debug(ck)
+      severity failure;
+    ck := reset_and_assert(ck);
+
+    --
+    -- Invalid preamble control in first word
+    --
+
+    ck := clock(ck, XGMII_START_WORD, b"1011");
+    assert ck.invalid_preamble_ctrl = b"0100"
+      report "invalid preamble control in first word not detected" & LF & to_debug(ck)
+      severity failure;
+    ck := reset_and_assert(ck);
+
+
+    std.env.finish;
+  end process;
+
+end architecture;

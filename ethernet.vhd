@@ -19,4 +19,29 @@ package ethernet is
     x"d1", x"be", x"a7", x"bc" -- FCS in transmission byte order
   );
 
+
+  -- Start Frame Delimiter byte value
+  constant SFD_BYTE : std_logic_vector(7  downto 0) := x"D5";
+
+  constant PREAMBLE_BYTE : std_logic_vector(7 downto 0) := x"55";
+
+  --
+  -- XGMII
+  --
+
+  -- /I/
+  constant XGMII_IDLE_BYTE : std_logic_vector( 7 downto 0) := x"07";
+  constant XGMII_IDLE_WORD : std_logic_vector(31 downto 0) := x"07070707";
+
+  -- /S/
+  constant XGMII_START_BYTE : std_logic_vector( 7 downto 0) := x"FB";
+  constant XGMII_START_WORD : std_logic_vector(31 downto 0) := x"555555FB";
+
+  -- /T/
+  constant XGMII_TERMINATE_BYTE : std_logic_vector(7 downto 0) := x"FD";
+
+  -- /E/
+  constant XGMII_TRANSMIT_ERROR_BYTE : std_logic_vector(7 downto 0) := x"FD";
+
+
 end package;

@@ -1,3 +1,4 @@
+
 namespace eval vhdl::ethernet {
     namespace eval pkg {
       proc src {} {
@@ -65,12 +66,36 @@ namespace eval vhdl::ethernet {
       hbs::Register
     }
 
+  namespace eval xgmii_checker {
+    set doc "32-bit XGMII stream checker."
+
+    proc src {} {
+      hbs::AddDep vhdl::ethernet::pkg::src
+      hbs::SetLib "lethernet"
+      hbs::AddFile xgmii_checker.vhd
+    }
+
+    proc tb {} {
+      hbs::SetTool "nvc"
+
+      src
+      hbs::SetLib ""
+      hbs::SetTop "tb_xgmii_checker"
+      hbs::AddFile tb/tb_xgmii_checker.vhd
+
+      hbs::SetExitSeverity "failure"
+      hbs::Run
+    }
+
+    hbs::Register $doc
+  }
+
   namespace eval xgmii_rx {
     set doc "32-bit XGMII receiver forwarding Ethernet frames, including FCS, to AXI Stream."
 
     proc src {} {
       hbs::AddDep vhdl::amba5::axi-stream::pkg::src
-      hbs::SetLib ""
+      hbs::SetLib "lethernet"
       hbs::AddFile xgmii_rx.vhd
     }
 
@@ -97,6 +122,15 @@ namespace eval vhdl::ethernet {
       hbs::AddDep vhdl::amba5::axi-stream::pkg::src
       hbs::SetLib ""
       hbs::AddFile xgmii_tx.vhd
+    }
+
+    proc tb_transmit {} {
+      hbs::SetTool "nvc"
+      hbs::AddDep vhdl::amba5::axi-stream::checker::src
+      src
+      hbs::SetTop "tb_transmit"
+      hbs::AddFile tb/xgmii_tx/tb_transmit.vhd
+      hbs::Run
     }
 
     proc tb_xgmii_loopback {} {
