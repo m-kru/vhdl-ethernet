@@ -38,7 +38,6 @@ begin
     --
     -- Invalid control bit value in idle state
     --
-
     ck := clock(ck, XGMII_IDLE_WORD, b"1101");
     assert ck.invalid_idle_ctrl = b"0010"
       report "invalid control in idle not detected" & LF & to_debug(ck)
@@ -58,7 +57,6 @@ begin
     --
     -- Start byte shift
     --
-
     ck := clock(
       ck,
       PREAMBLE_BYTE & XGMII_START_BYTE & XGMII_IDLE_BYTE & XGMII_IDLE_BYTE ,
@@ -72,7 +70,6 @@ begin
     --
     -- Invalid preamble byte in first word
     --
-
     ck := clock(
       ck,
       XGMII_IDLE_BYTE & PREAMBLE_BYTE & PREAMBLE_BYTE & XGMII_START_BYTE,
@@ -86,7 +83,6 @@ begin
     --
     -- Invalid preamble control in first word
     --
-
     ck := clock(ck, XGMII_START_WORD, b"0101");
     assert ck.invalid_preamble_ctrl = b"0100"
       report "invalid preamble control in first word not detected" & LF & to_debug(ck)
@@ -99,7 +95,6 @@ begin
     --
     -- Invalid preamble byte in second word
     --
-
     ck := clock(ck, XGMII_START_WORD, b"0001");
     assert ck.state = PREAMBLE
       report "invalid value after XGMII_START_WORD" & LF & to_debug(ck)
@@ -122,13 +117,45 @@ begin
     --
     -- Invalid SFD
     --
-
     ck := clock(ck, XGMII_START_WORD, b"0001");
     ck := clock(ck, PREAMBLE_BYTE & PREAMBLE_BYTE & PREAMBLE_BYTE & PREAMBLE_BYTE, b"0000");
     assert ck.invalid_sfd = '1'
       report "invalid SFD not detected" & LF & to_debug(ck)
       severity failure;
     ck := reset_and_assert(ck);
+
+    --
+    -- Invalid frame termination
+    --
+    ck := clock(ck, XGMII_START_WORD, b"0001");
+    ck := clock(ck, XGMII_PREAMBLE_WORD, b"0000");
+    ck := clock(ck, x"FDFEFB07", b"0000");
+    assert ck.state = FRAME and ck.invalid_frame_terminate = b"0000"
+      report "payload bytes flagged as invalid frame terminate" & LF & to_debug(ck)
+      severity failure;
+    ck := clock(ck, XGMII_IDLE_BYTE & XGMII_IDLE_BYTE & XGMII_START_BYTE & x"11", b"1110");
+    assert ck.invalid_frame_terminate = b"0010"
+      report "invalid frame terminate not detected on lane 1" & LF & to_debug(ck)
+      severity failure;
+    assert ck.invalid_idle_byte = b"0000"
+      report "idle bytes after invalid terminate are ok" & LF & to_debug(ck)
+      severity failure;
+    ck := reset_and_assert(ck);
+
+    --
+    -- Transmit error /E/ behavior check
+    --
+    ck := clock(ck, XGMII_START_WORD, b"0001");
+    ck := clock(ck, SFD_BYTE & PREAMBLE_BYTE & PREAMBLE_BYTE & PREAMBLE_BYTE, b"0000");
+    ck := clock(ck, x"0707" & XGMII_TRANSMIT_ERROR_BYTE & x"AB" , b"0010");
+    assert ck.state = FRAME and ck.invalid_frame_terminate = b"0000"
+      report "valid error control word flagged as invalid" & LF & to_debug(ck)
+      severity failure;
+    ck := clock(ck, XGMII_IDLE_BYTE & XGMII_IDLE_BYTE & XGMII_IDLE_BYTE & XGMII_TERMINATE_BYTE, b"1111");
+    ck := clock(ck, XGMII_IDLE_WORD, b"1111");
+    assert ck = CK_NO_ERRORS
+      report "valid frame abort did not return checker to idle" & LF & to_debug(ck)
+      severity failure;
 
 
     std.env.finish;

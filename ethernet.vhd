@@ -29,6 +29,9 @@ package ethernet is
   -- XGMII
   --
 
+  -- The word right after the start word with 3 preable bytes and SFD byte
+  constant XGMII_PREAMBLE_WORD : std_logic_vector(31 downto 0) := x"D5555555";
+
   -- /I/
   constant XGMII_IDLE_BYTE : std_logic_vector( 7 downto 0) := x"07";
   constant XGMII_IDLE_WORD : std_logic_vector(31 downto 0) := x"07070707";
@@ -41,7 +44,7 @@ package ethernet is
   constant XGMII_TERMINATE_BYTE : std_logic_vector(7 downto 0) := x"FD";
 
   -- /E/
-  constant XGMII_TRANSMIT_ERROR_BYTE : std_logic_vector(7 downto 0) := x"FD";
+  constant XGMII_TRANSMIT_ERROR_BYTE : std_logic_vector(7 downto 0) := x"FE";
 
 
 end package;
