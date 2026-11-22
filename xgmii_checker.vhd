@@ -37,6 +37,9 @@ package xgmii_checker is
 
   function to_debug (checker : xgmii_checker_t; indent_level : natural := 0) return string;
 
+  -- Returns true when all error flags are clear.
+  function no_errors (checker : xgmii_checker_t) return boolean;
+
   -- Clears all error flags and returns to IDLE, preserving the report prefix.
   function reset (checker : xgmii_checker_t) return xgmii_checker_t;
 
@@ -89,6 +92,20 @@ package body xgmii_checker is
       indent & "  too_short_rx_ifg        => '"   & to_string(checker.too_short_rx_ifg)        & "',"  & LF &
       indent & "  state                   => "    & state_t'image(checker.state) & LF &
       indent & ")";
+  end function;
+
+
+  function no_errors (checker : xgmii_checker_t) return boolean is
+  begin
+    return checker.idle_invalid_byte       = b"0000" and
+           checker.idle_invalid_ctrl       = b"0000" and
+           checker.idle_start_byte_shift   = b"000"  and
+           checker.preamble_invalid_byte   = b"0000" and
+           checker.preamble_invalid_ctrl   = b"0000" and
+           checker.preamble_invalid_sfd    = '0'     and
+           checker.frame_invalid_terminate = b"0000" and
+           checker.too_short_tx_ifg        = '0'     and
+           checker.too_short_rx_ifg        = '0';
   end function;
 
 

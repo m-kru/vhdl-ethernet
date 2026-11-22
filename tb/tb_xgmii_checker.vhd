@@ -118,6 +118,7 @@ begin
     -- Invalid SFD
     --
     ck := clock(ck, XGMII_START_WORD, b"0001");
+    assert no_errors(ck) severity failure;
     ck := clock(ck, PREAMBLE_BYTE & PREAMBLE_BYTE & PREAMBLE_BYTE & PREAMBLE_BYTE, b"0000");
     assert ck.preamble_invalid_sfd = '1'
       report "invalid SFD not detected" & LF & to_debug(ck)
@@ -128,7 +129,9 @@ begin
     -- Invalid frame termination
     --
     ck := clock(ck, XGMII_START_WORD, b"0001");
+    assert no_errors(ck) severity failure;
     ck := clock(ck, XGMII_PREAMBLE_WORD, b"0000");
+    assert no_errors(ck) severity failure;
     ck := clock(ck, x"FDFEFB07", b"0000");
     assert ck.state = FRAME and ck.frame_invalid_terminate = b"0000"
       report "payload bytes flagged as invalid frame terminate" & LF & to_debug(ck)
@@ -146,14 +149,16 @@ begin
     -- Transmit error /E/ behavior check
     --
     ck := clock(ck, XGMII_START_WORD, b"0001");
+    assert no_errors(ck) severity failure;
     ck := clock(ck, SFD_BYTE & PREAMBLE_BYTE & PREAMBLE_BYTE & PREAMBLE_BYTE, b"0000");
+    assert no_errors(ck) severity failure;
     ck := clock(ck, x"0707" & XGMII_TRANSMIT_ERROR_BYTE & x"AB" , b"0010");
     assert ck.state = FRAME and ck.frame_invalid_terminate = b"0000"
       report "valid error control word flagged as invalid" & LF & to_debug(ck)
       severity failure;
     ck := clock(ck, XGMII_IDLE_BYTE & XGMII_IDLE_BYTE & XGMII_IDLE_BYTE & XGMII_TERMINATE_BYTE, b"1111");
     ck := clock(ck, XGMII_IDLE_WORD, b"1111");
-    assert ck = CK_NO_ERRORS
+    assert ck.state = IDLE and no_errors(ck)
       report "valid frame abort did not return checker to idle" & LF & to_debug(ck)
       severity failure;
 
