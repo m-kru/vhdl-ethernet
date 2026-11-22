@@ -14,10 +14,15 @@ package xgmii_checker is
   -- For example, in the case of the two invalid control bytes within the frame state,
   -- the first byte might assert the frame_invalid_terminate and the second byte might
   -- assert idle_invalid_byte if it is not /I/.
+  --
+  -- The frame_size element contains number of bytes in the current or most recent frame, including FCS.
+  -- However, the checker does not check whether the frame size is too small or too big.
+  -- It also does not verify whether the FCS is correct.
   type xgmii_checker_t is record
     -- Configuration elements
     REPORT_PREFIX : string; -- Optional REPORT_PREFIX used in report messages.
-    -- Output elements
+
+    -- Detected error elements
     idle_invalid_byte       : std_logic_vector(3 downto 0); -- Invalid byte value in idle state
     idle_invalid_ctrl       : std_logic_vector(3 downto 0); -- Invalid control bit value in idle state
     idle_start_byte_shift   : std_logic_vector(3 downto 1); -- Start byte detected on line other than 0
@@ -27,6 +32,10 @@ package xgmii_checker is
     frame_invalid_terminate : std_logic_vector(3 downto 0); -- Unexpected control byte in a frame word
     too_short_tx_ifg        : std_logic; -- Tx inter-frame gap is too short (< 9)
     too_short_rx_ifg        : std_logic; -- Rx inter-frame gap is too short (< 5)
+
+    -- Statistics elements
+    frame_size : natural; -- Number of bytes in the current or most recent frame, including FCS
+
     -- Internal elements
     state : state_t;
   end record;
@@ -40,7 +49,7 @@ package xgmii_checker is
   -- Returns true when all error flags are clear.
   function no_errors (checker : xgmii_checker_t) return boolean;
 
-  -- Clears all error flags and returns to IDLE, preserving the report prefix.
+  -- Clears all error flags and the frame size and returns to IDLE, preserving the report prefix.
   function reset (checker : xgmii_checker_t) return xgmii_checker_t;
 
   -- Clocks xgmii checker state
@@ -71,6 +80,7 @@ package body xgmii_checker is
       frame_invalid_terminate => (others => '0'),
       too_short_tx_ifg        => '0',
       too_short_rx_ifg        => '0',
+      frame_size              => 0,
       state                   => IDLE
     );
   end function;
@@ -90,6 +100,7 @@ package body xgmii_checker is
       indent & "  frame_invalid_terminate => b""" & to_string(checker.frame_invalid_terminate) & """," & LF &
       indent & "  too_short_tx_ifg        => '"   & to_string(checker.too_short_tx_ifg)        & "',"  & LF &
       indent & "  too_short_rx_ifg        => '"   & to_string(checker.too_short_rx_ifg)        & "',"  & LF &
+      indent & "  frame_size              => "    & to_string(checker.frame_size)              & ","   & LF &
       indent & "  state                   => "    & state_t'image(checker.state) & LF &
       indent & ")";
   end function;
@@ -182,6 +193,7 @@ package body xgmii_checker is
         ck := check_preamble_byte(ck, data(i * 8 + 7 downto i * 8), i);
       end loop;
 
+      ck.frame_size := 0;
       ck.state := PREAMBLE;
     else
       for i in ctrl'range loop
@@ -234,23 +246,33 @@ package body xgmii_checker is
   ) return xgmii_checker_t is
     variable ck : xgmii_checker_t(REPORT_PREFIX(checker.REPORT_PREFIX'range)) := checker;
     variable byte : std_logic_vector(7 downto 0);
-    variable terminated : boolean := false;
   begin
     for i in ctrl'reverse_range loop
       byte := data(i * 8 + 7 downto i * 8);
 
-      if not terminated then
-        if ctrl(i) = '1' then
+      if ck.state = FRAME then
+        if ctrl(i) = '0' then
+          ck.frame_size := ck.frame_size + 1;
+        elsif ctrl(i) = '1' then
           if byte = XGMII_TERMINATE_BYTE then
-            terminated := true;
             ck.state := IDLE;
+            report ck.REPORT_PREFIX &
+              "frame terminated correctly with x""" & to_hstring(byte) &
+              """ on lane " & to_string(i) &
+              ", frame size = " & to_string(ck.frame_size)
+              severity note;
           elsif byte = XGMII_TRANSMIT_ERROR_BYTE then
             report ck.REPORT_PREFIX &
               "transmit error byte detected on lane " & to_string(i)
               severity note;
           else
             -- According to clause 46.1.7.5.3 invalid control byte during frame shall terminate.
-            terminated := true;
+            ck.state := IDLE;
+            report ck.REPORT_PREFIX &
+              "frame terminated incorrectly with x""" & to_hstring(byte) &
+              """ on lane " & to_string(i) &
+              ", frame size = " & to_string(ck.frame_size)
+              severity note;
             ck.frame_invalid_terminate(i) := '1';
             report ck.REPORT_PREFIX &
               "invalid frame control byte on lane " & to_string(i) &

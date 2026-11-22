@@ -83,6 +83,7 @@ namespace eval vhdl::ethernet {
       hbs::SetTop "tb_xgmii_checker"
       hbs::AddFile tb/tb_xgmii_checker.vhd
 
+      hbs::AddPostElabCb hbs::SetArgPrefix "--messages=compact"
       hbs::SetExitSeverity "failure"
       hbs::Run
     }
