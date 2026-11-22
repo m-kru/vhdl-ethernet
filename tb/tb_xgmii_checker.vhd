@@ -66,7 +66,7 @@ begin
     ck := clock(
       ck,
       XGMII_IDLE_BYTE & PREAMBLE_BYTE & PREAMBLE_BYTE & XGMII_START_BYTE,
-      b"1111"
+      b"0001"
     );
     assert ck.invalid_preamble_byte = b"1000"
       report "invalid preamble byte in first word not detected" & LF & to_debug(ck)
@@ -77,9 +77,12 @@ begin
     -- Invalid preamble control in first word
     --
 
-    ck := clock(ck, XGMII_START_WORD, b"1011");
+    ck := clock(ck, XGMII_START_WORD, b"0101");
     assert ck.invalid_preamble_ctrl = b"0100"
       report "invalid preamble control in first word not detected" & LF & to_debug(ck)
+      severity failure;
+    assert ck.invalid_idle_ctrl = b"0000"
+      report "malformed start word detected as idle" & LF & to_debug(ck)
       severity failure;
     ck := reset_and_assert(ck);
 
@@ -87,11 +90,14 @@ begin
     -- Invalid preamble byte in second word
     --
 
-    ck := clock(ck, XGMII_START_WORD, b"1111");
+    ck := clock(ck, XGMII_START_WORD, b"0001");
     assert ck.state = PREAMBLE
       report "invalid value after XGMII_START_WORD" & LF & to_debug(ck)
       severity failure;
-    ck := clock(ck, SFD_BYTE & PREAMBLE_BYTE & PREAMBLE_BYTE & XGMII_START_BYTE, b"1111");
+    assert ck.invalid_idle_ctrl = b"0000" and ck.invalid_preamble_ctrl = b"0000"
+      report "valid start word detected as invalid" & LF & to_debug(ck)
+      severity failure;
+    ck := clock(ck, SFD_BYTE & PREAMBLE_BYTE & PREAMBLE_BYTE & XGMII_START_BYTE, b"0000");
     assert ck.invalid_preamble_byte = b"0001"
       report "invalid preamble byte in second word not detected" & LF & to_debug(ck)
       severity failure;

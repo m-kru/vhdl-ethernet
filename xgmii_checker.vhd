@@ -114,17 +114,6 @@ package body xgmii_checker is
   ) return xgmii_checker_t is
     variable ck : xgmii_checker_t(REPORT_PREFIX(checker.REPORT_PREFIX'range)) := checker;
   begin
-    for i in ctrl'range loop
-      -- Invalid control bit value in idle state detection
-      if ctrl(i) /= '1' then
-        ck.invalid_idle_ctrl(i) := '1';
-        report ck.REPORT_PREFIX &
-          "control bit " & to_string(i) & ", invalid value in idle state, " &
-          "got '" & to_string(ctrl(i)) & "' want '1'"
-          severity error;
-      end if;
-    end loop;
-
     -- Start byte shift detection
     for i in 1 to 3 loop
       if ctrl(i) = '1' and data(i * 8 + 7 downto i * 8) = XGMII_START_BYTE then
@@ -135,20 +124,30 @@ package body xgmii_checker is
       end if;
     end loop;
 
-    -- Invalid preamble control and byte in first word detection
     if ctrl(0) = '1' and data(7 downto 0) = XGMII_START_BYTE then
+      -- Lanes 1 to 3 shall carry preamble data
       for i in 1 to 3 loop
-        if ctrl(i) /= '1' then
+        if ctrl(i) /= '0' then
           ck.invalid_preamble_ctrl(i) := '1';
           report ck.REPORT_PREFIX &
             "invalid preamble control on lane " & to_string(i) &
-            ", got '" & to_string(ctrl(i)) & "', want '1'"
+            ", got '" & to_string(ctrl(i)) & "', want '0'"
             severity error;
         end if;
         ck := check_preamble_byte(ck, data(i * 8 + 7 downto i * 8), i);
       end loop;
 
       ck.state := PREAMBLE;
+    else
+      for i in ctrl'range loop
+        if ctrl(i) /= '1' then
+          ck.invalid_idle_ctrl(i) := '1';
+          report ck.REPORT_PREFIX &
+            "control bit " & to_string(i) & ", invalid value in idle state, " &
+            "got '" & to_string(ctrl(i)) & "' want '1'"
+            severity error;
+        end if;
+      end loop;
     end if;
 
     return ck;
