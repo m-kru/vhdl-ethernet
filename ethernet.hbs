@@ -139,6 +139,7 @@ namespace eval vhdl::ethernet {
       hbs::SetTool "nvc"
 
       hbs::AddDep vhdl::ethernet::pkg::src
+      hbs::AddDep vhdl::ethernet::xgmii_checker::src
       hbs::AddDep vhdl::ethernet::xgmii_rx::src
 
       hbs::AddDep vhdl::amba5::axi-stream::bfm::src
@@ -149,6 +150,8 @@ namespace eval vhdl::ethernet {
       hbs::SetLib ""
       hbs::SetTop "tb_xgmii_loopback"
       hbs::AddFile tb/tb_xgmii_loopback.vhd
+
+      hbs::AddPostElabCb hbs::SetArgPrefix "--messages=compact"
       hbs::Run
     }
 

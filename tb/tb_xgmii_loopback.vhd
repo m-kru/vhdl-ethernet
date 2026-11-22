@@ -12,6 +12,7 @@ library amba5_axi_stream;
 
 library lethernet;
   use lethernet.ethernet.all;
+  use lethernet.xgmii_checker.all;
 
 entity tb_xgmii_loopback is
 end entity;
@@ -20,7 +21,7 @@ architecture test of tb_xgmii_loopback is
 
   constant CLK_PERIOD : time := 3.2 ns;
   signal clk : std_logic := '0';
-  signal arst : std_logic := '0';
+  signal arst : std_logic := '1';
 
   signal xgmiid : std_logic_vector(31 downto 0);
   signal xgmiic : std_logic_vector(3 downto 0);
@@ -78,6 +79,15 @@ begin
   end process;
 
 
+  check_xgmii : process (clk)
+    variable ck : xgmii_checker_t(REPORT_PREFIX(1 to 2)) := init;
+  begin
+    if rising_edge(clk) then
+      ck := clock(ck, xgmiid, xgmiic, clear => arst);
+    end if;
+  end process;
+
+
   buffer_receiver : process (clk)
   begin
     if rising_edge(clk) then
@@ -102,6 +112,7 @@ begin
   main : process
   begin
     wait for 2 * CLK_PERIOD;
+    arst <= '0';
 
     bfm.transmit(MIN_SIZE_FRAME_TB, tx_strm, ready, clk);
 
