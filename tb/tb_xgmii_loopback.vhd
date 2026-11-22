@@ -31,7 +31,7 @@ architecture test of tb_xgmii_loopback is
   signal tx_strm_ck : checker.checker_t := checker.init(REPORT_PREFIX => "tx stream checker");
   signal rx_strm_ck : checker.checker_t := checker.init(REPORT_PREFIX => "rx stream checker");
 
-  signal ready : std_logic := '1';
+  signal ready : std_logic;
 
   constant FRAME_SIZE : natural := 40;
   constant FRAME : data8_array_t(0 to FRAME_SIZE - 1) := (
@@ -48,7 +48,7 @@ begin
   clk <= not clk after CLK_PERIOD / 2;
 
 
-  dut_rx : entity work.xgmii_rx
+  dut_rx : entity lethernet.xgmii_rx
   port map (
     arst_i   => arst,
     rx_clk_i => clk,
@@ -58,20 +58,21 @@ begin
   );
 
 
-  dut_tx : entity work.xgmii_tx
+  dut_tx : entity lethernet.xgmii_tx
   port map (
     arst_i   => arst,
     tx_clk_i => clk,
-    txd_i    => xgmiid,
-    txc_i    => xgmiic,
-    frame_stream_i => tx_strm
+    txd_o    => xgmiid,
+    txc_o    => xgmiic,
+    frame_stream_i => tx_strm,
+    frame_ready_o => ready
   );
 
 
   stream_checkers : process (clk)
   begin
     if rising_edge(clk) then
-      tx_strm_ck <= checker.clock(tx_strm_ck, tx_strm);
+      tx_strm_ck <= checker.clock(tx_strm_ck, tx_strm, ready);
       rx_strm_ck <= checker.clock(rx_strm_ck, rx_strm);
     end if;
   end process;

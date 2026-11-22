@@ -37,7 +37,7 @@ begin
   clk <= not clk after CLK_PERIOD / 2;
 
 
-  dut : entity work.xgmii_rx
+  dut : entity lethernet.xgmii_rx
   port map (
     arst_i   => arst,
     rx_clk_i => clk,
