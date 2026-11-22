@@ -7,20 +7,20 @@ library lethernet;
 
 package xgmii_checker is
 
-  type state_t is (IDLE, PREAMBLE, INTERFRAME_GAP);
+  type state_t is (IDLE, PREAMBLE, FRAME, INTERFRAME_GAP);
 
   type xgmii_checker_t is record
     -- Configuration elements
     REPORT_PREFIX : string; -- Optional REPORT_PREFIX used in report messages.
     -- Output elements
-    invalid_idle_ctrl    : std_logic_vector(3 downto 0); -- Invalid control bit value in idle state
-    start_byte_shift     : std_logic_vector(3 downto 1); -- Start byte detected on line other than 0
+    invalid_idle_ctrl     : std_logic_vector(3 downto 0); -- Invalid control bit value in idle state
+    start_byte_shift      : std_logic_vector(3 downto 1); -- Start byte detected on line other than 0
     invalid_preamble_byte : std_logic_vector(3 downto 0); -- Invalid preamble byte value
     invalid_preamble_ctrl : std_logic_vector(3 downto 0); -- Invalid preamble control bit value
-    invalid_sfd          : std_logic; -- Expected SFD value is invalid
-    invalid_idle         : std_logic; -- Invalid idle byte (/I/) value
-    too_short_tx_ifg     : std_logic; -- Tx inter-frame gap is too short (< 9)
-    too_short_rx_ifg     : std_logic; -- Rx inter-frame gap is too short (< 5)
+    invalid_sfd           : std_logic; -- Expected SFD value is invalid
+    invalid_idle          : std_logic; -- Invalid idle byte (/I/) value
+    too_short_tx_ifg      : std_logic; -- Tx inter-frame gap is too short (< 9)
+    too_short_rx_ifg      : std_logic; -- Rx inter-frame gap is too short (< 5)
     -- Internal elements
     state : state_t;
   end record;
@@ -89,14 +89,30 @@ package body xgmii_checker is
   end function;
 
 
+  function check_preamble_byte (
+    checker : xgmii_checker_t;
+    byte    : std_logic_vector(7 downto 0);
+    lane    : natural
+  ) return xgmii_checker_t is
+    variable ck : xgmii_checker_t(REPORT_PREFIX(checker.REPORT_PREFIX'range)) := checker;
+  begin
+    if byte /= PREAMBLE_BYTE then
+      ck.invalid_preamble_byte(lane) := '1';
+      report ck.REPORT_PREFIX &
+        "invalid preamble byte on lane " & to_string(lane) &
+        ", got x""" & to_hstring(byte) & """, want x""" & to_hstring(PREAMBLE_BYTE) & """"
+        severity error;
+    end if;
+    return ck;
+  end function;
+
+
   function clock_idle (
     checker : xgmii_checker_t;
     data    : std_logic_vector(31 downto 0);
-    ctrl    : std_logic_vector( 3 downto 0);
-    clear   : std_logic := '0'
+    ctrl    : std_logic_vector( 3 downto 0)
   ) return xgmii_checker_t is
     variable ck : xgmii_checker_t(REPORT_PREFIX(checker.REPORT_PREFIX'range)) := checker;
-    variable byte : std_logic_vector(7 downto 0);
   begin
     for i in ctrl'range loop
       -- Invalid control bit value in idle state detection
@@ -122,7 +138,6 @@ package body xgmii_checker is
     -- Invalid preamble control and byte in first word detection
     if ctrl(0) = '1' and data(7 downto 0) = XGMII_START_BYTE then
       for i in 1 to 3 loop
-        byte := data(i * 8 + 7 downto i * 8);
         if ctrl(i) /= '1' then
           ck.invalid_preamble_ctrl(i) := '1';
           report ck.REPORT_PREFIX &
@@ -130,16 +145,29 @@ package body xgmii_checker is
             ", got '" & to_string(ctrl(i)) & "', want '1'"
             severity error;
         end if;
-        if byte /= PREAMBLE_BYTE then
-          ck.invalid_preamble_byte(i) := '1';
-          report ck.REPORT_PREFIX &
-            "invalid preamble byte on lane " & to_string(i) &
-            ", got x""" & to_hstring(byte) & """, want x""" & to_hstring(PREAMBLE_BYTE) & """"
-            severity error;
-        end if;
+        ck := check_preamble_byte(ck, data(i * 8 + 7 downto i * 8), i);
       end loop;
+
+      ck.state := PREAMBLE;
     end if;
 
+    return ck;
+  end function;
+
+
+  function clock_preamble (
+    checker : xgmii_checker_t;
+    data    : std_logic_vector(31 downto 0);
+    ctrl    : std_logic_vector( 3 downto 0)
+  ) return xgmii_checker_t is
+    variable ck : xgmii_checker_t(REPORT_PREFIX(checker.REPORT_PREFIX'range)) := checker;
+  begin
+    -- Lane 3 shall contain the SFD
+    for i in 0 to 2 loop
+      ck := check_preamble_byte(ck, data(i * 8 + 7 downto i * 8), i);
+    end loop;
+
+    ck.state := FRAME;
     return ck;
   end function;
 
@@ -158,7 +186,8 @@ package body xgmii_checker is
 
     case ck.state is
       when IDLE           => ck := clock_idle           (checker, data, ctrl);
-      --when PREAMBLE       => ck := clock_preamble       (checker, data, ctrl);
+      when PREAMBLE       => ck := clock_preamble       (checker, data, ctrl);
+      --when FRAME          => ck := clock_frame (checker, data, ctrl);
       --when INTERFRAME_GAP => ck := clock_interframe_gap (checker, data, ctrl);
       when others => report "unimplemented state " & state_t'image(checker.state) severity failure;
     end case;

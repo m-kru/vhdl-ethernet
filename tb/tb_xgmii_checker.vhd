@@ -83,6 +83,20 @@ begin
       severity failure;
     ck := reset_and_assert(ck);
 
+    --
+    -- Invalid preamble byte in second word
+    --
+
+    ck := clock(ck, XGMII_START_WORD, b"1111");
+    assert ck.state = PREAMBLE
+      report "invalid value after XGMII_START_WORD" & LF & to_debug(ck)
+      severity failure;
+    ck := clock(ck, SFD_BYTE & PREAMBLE_BYTE & PREAMBLE_BYTE & XGMII_START_BYTE, b"1111");
+    assert ck.invalid_preamble_byte = b"0001"
+      report "invalid preamble byte in second word not detected" & LF & to_debug(ck)
+      severity failure;
+    ck := reset_and_assert(ck);
+
 
     std.env.finish;
   end process;
