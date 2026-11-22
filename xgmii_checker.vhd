@@ -13,6 +13,7 @@ package xgmii_checker is
     -- Configuration elements
     REPORT_PREFIX : string; -- Optional REPORT_PREFIX used in report messages.
     -- Output elements
+    invalid_idle_byte     : std_logic_vector(3 downto 0); -- Invalid byte value in idle state
     invalid_idle_ctrl     : std_logic_vector(3 downto 0); -- Invalid control bit value in idle state
     start_byte_shift      : std_logic_vector(3 downto 1); -- Start byte detected on line other than 0
     invalid_preamble_byte : std_logic_vector(3 downto 0); -- Invalid preamble byte value
@@ -53,6 +54,7 @@ package body xgmii_checker is
   begin
     return (
       REPORT_PREFIX         => REPORT_PREFIX,
+      invalid_idle_byte     => (others => '0'),
       invalid_idle_ctrl     => (others => '0'),
       start_byte_shift      => (others => '0'),
       invalid_preamble_byte => (others => '0'),
@@ -70,6 +72,7 @@ package body xgmii_checker is
     variable indent : string(1 to 2 * indent_level) := (others => ' ');
   begin
     return "(" & LF &
+      indent & "  invalid_idle_byte     => b""" & to_string(checker.invalid_idle_byte)     & """," & LF &
       indent & "  invalid_idle_ctrl     => b""" & to_string(checker.invalid_idle_ctrl)     & """," & LF &
       indent & "  start_byte_shift      => b""" & to_string(checker.start_byte_shift)      & """," & LF &
       indent & "  invalid_preamble_byte => b""" & to_string(checker.invalid_preamble_byte) & """," & LF &
@@ -113,6 +116,7 @@ package body xgmii_checker is
     ctrl    : std_logic_vector( 3 downto 0)
   ) return xgmii_checker_t is
     variable ck : xgmii_checker_t(REPORT_PREFIX(checker.REPORT_PREFIX'range)) := checker;
+    variable byte : std_logic_vector(7 downto 0);
   begin
     -- Start byte shift detection
     for i in 1 to 3 loop
@@ -145,6 +149,15 @@ package body xgmii_checker is
           report ck.REPORT_PREFIX &
             "control bit " & to_string(i) & ", invalid value in idle state, " &
             "got '" & to_string(ctrl(i)) & "' want '1'"
+            severity error;
+        end if;
+
+        byte := data(i * 8 + 7 downto i * 8);
+        if byte /= XGMII_IDLE_BYTE then
+          ck.invalid_idle_byte(i) := '1';
+          report ck.REPORT_PREFIX &
+            "invalid idle byte on lane " & to_string(i) &
+            ", got x""" & to_hstring(byte) & """, want x""" & to_hstring(XGMII_IDLE_BYTE) & """"
             severity error;
         end if;
       end loop;

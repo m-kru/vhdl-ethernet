@@ -46,6 +46,16 @@ begin
     ck := reset_and_assert(ck);
 
     --
+    -- Invalid byte values in an idle state
+    --
+
+    ck := clock(ck, XGMII_IDLE_BYTE & x"00" & XGMII_IDLE_BYTE & x"FF", b"1111");
+    assert ck.invalid_idle_byte = b"0101"
+      report "invalid idle bytes not detected on lanes 0 and 2" & LF & to_debug(ck)
+      severity failure;
+    ck := reset_and_assert(ck);
+
+    --
     -- Start byte shift
     --
 
@@ -96,6 +106,9 @@ begin
       severity failure;
     assert ck.invalid_idle_ctrl = b"0000" and ck.invalid_preamble_ctrl = b"0000"
       report "valid start word detected as invalid" & LF & to_debug(ck)
+      severity failure;
+    assert ck.invalid_idle_byte = b"0000"
+      report "valid start word flagged for invalid idle bytes" & LF & to_debug(ck)
       severity failure;
     ck := clock(ck, SFD_BYTE & PREAMBLE_BYTE & PREAMBLE_BYTE & XGMII_START_BYTE, b"0000");
     assert ck.invalid_preamble_byte = b"0001"
