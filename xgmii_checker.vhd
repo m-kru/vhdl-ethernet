@@ -30,14 +30,13 @@ package xgmii_checker is
     preamble_invalid_ctrl   : std_logic_vector(3 downto 0); -- Invalid preamble control bit value
     preamble_invalid_sfd    : std_logic; -- Expected SFD value is invalid
     frame_invalid_terminate : std_logic_vector(3 downto 0); -- Unexpected control byte in a frame word
-    too_short_tx_ifg        : std_logic; -- Tx inter-frame gap is too short (< 9)
-    too_short_rx_ifg        : std_logic; -- Rx inter-frame gap is too short (< 5)
 
     -- Statistics elements
     frame_size : natural; -- Number of bytes in the current or most recent frame, including FCS
 
     -- Internal elements
     state : state_t;
+    prev_terminate : boolean; -- True if previous word terminated the frame
   end record;
 
   function init (
@@ -78,10 +77,9 @@ package body xgmii_checker is
       preamble_invalid_ctrl   => (others => '0'),
       preamble_invalid_sfd    => '0',
       frame_invalid_terminate => (others => '0'),
-      too_short_tx_ifg        => '0',
-      too_short_rx_ifg        => '0',
       frame_size              => 0,
-      state                   => IDLE
+      state                   => IDLE,
+      prev_terminate          => false
     );
   end function;
 
@@ -98,10 +96,9 @@ package body xgmii_checker is
       indent & "  preamble_invalid_ctrl   => b""" & to_string(checker.preamble_invalid_ctrl)   & """," & LF &
       indent & "  preamble_invalid_sfd    => '"   & to_string(checker.preamble_invalid_sfd)    & "',"  & LF &
       indent & "  frame_invalid_terminate => b""" & to_string(checker.frame_invalid_terminate) & """," & LF &
-      indent & "  too_short_tx_ifg        => '"   & to_string(checker.too_short_tx_ifg)        & "',"  & LF &
-      indent & "  too_short_rx_ifg        => '"   & to_string(checker.too_short_rx_ifg)        & "',"  & LF &
       indent & "  frame_size              => "    & to_string(checker.frame_size)              & ","   & LF &
-      indent & "  state                   => "    & state_t'image(checker.state) & LF &
+      indent & "  state                   => "    & state_t'image(checker.state)               & ","   & LF &
+      indent & "  prev_terminate          => "    & boolean'image(checker.prev_terminate)      & LF &
       indent & ")";
   end function;
 
@@ -114,9 +111,7 @@ package body xgmii_checker is
            checker.preamble_invalid_byte   = b"0000" and
            checker.preamble_invalid_ctrl   = b"0000" and
            checker.preamble_invalid_sfd    = '0'     and
-           checker.frame_invalid_terminate = b"0000" and
-           checker.too_short_tx_ifg        = '0'     and
-           checker.too_short_rx_ifg        = '0';
+           checker.frame_invalid_terminate = b"0000";
   end function;
 
 
@@ -318,6 +313,7 @@ package body xgmii_checker is
       when others => report "unimplemented state " & state_t'image(checker.state) severity failure;
     end case;
 
+    ck.prev_terminate := checker.state = FRAME and ck.state = IDLE;
     return ck;
   end function;
 

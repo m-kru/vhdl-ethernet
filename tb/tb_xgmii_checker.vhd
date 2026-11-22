@@ -31,6 +31,9 @@ begin
     assert CK_NO_ERRORS.REPORT_PREFIX = PREFIX
       report "init did not preserve the configured report prefix"
       severity failure;
+    assert not CK_NO_ERRORS.prev_terminate
+      report "termination flag set at initialization"
+      severity failure;
 
     ck := clock(ck, XGMII_IDLE_WORD, b"1111", clear => '1');
     assert ck = CK_NO_ERRORS
@@ -145,7 +148,7 @@ begin
     assert ck.idle_invalid_byte = b"0000"
       report "idle bytes after invalid terminate are ok" & LF & to_debug(ck)
       severity failure;
-    assert ck.state = IDLE and ck.frame_size = 5
+    assert ck.state = IDLE and ck.frame_size = 5 and ck.prev_terminate
       report "invalid termination did not end the frame at lane 1" & LF & to_debug(ck)
       severity failure;
     ck := reset_and_assert(ck);
@@ -158,7 +161,7 @@ begin
     ck := clock(ck, SFD_BYTE & PREAMBLE_BYTE & PREAMBLE_BYTE & PREAMBLE_BYTE, b"0000");
     assert no_errors(ck) severity failure;
     ck := clock(ck, x"0707" & XGMII_TRANSMIT_ERROR_BYTE & x"AB" , b"0010");
-    assert ck.state = FRAME and ck.frame_invalid_terminate = b"0000"
+    assert ck.state = FRAME and ck.frame_invalid_terminate = b"0000" and not ck.prev_terminate
       report "valid error control word flagged as invalid" & LF & to_debug(ck)
       severity failure;
     assert ck.frame_size = 3
@@ -199,9 +202,15 @@ begin
       assert ck.frame_size = 4 + lane and no_errors(ck)
         report "wrong frame size with termination on lane " & to_string(lane) & LF & to_debug(ck)
         severity failure;
+      assert ck.prev_terminate
+        report "termination not recorded on lane " & to_string(lane) & LF & to_debug(ck)
+        severity failure;
       ck := clock(ck, XGMII_IDLE_WORD, b"1111");
       assert ck.frame_size = 4 + lane
         report "idle did not preserve the completed frame size" & LF & to_debug(ck)
+        severity failure;
+      assert not ck.prev_terminate
+        report "termination flag still set after idle word" & LF & to_debug(ck)
         severity failure;
     end loop;
 
