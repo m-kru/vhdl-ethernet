@@ -130,6 +130,8 @@ namespace eval vhdl::ethernet {
       hbs::SetTool "nvc"
       hbs::AddDep vhdl::amba5::axi-stream::checker::src
       src
+
+      hbs::SetLib ""
       hbs::SetTop "tb_transmit"
       hbs::AddFile tb/xgmii_tx/tb_transmit.vhd
       hbs::Run

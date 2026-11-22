@@ -6,6 +6,8 @@ library amba5_axi_stream;
   use amba5_axi_stream.axi_stream.all;
   use amba5_axi_stream.checker;
 
+library lethernet;
+
 entity tb_transmit is
 end entity;
 
@@ -30,7 +32,7 @@ begin
   clk <= not clk after PERIOD / 2;
 
 
-  dut : entity work.xgmii_tx
+  dut : entity lethernet.xgmii_tx
   port map (
     arst_i   => arst,
     tx_clk_i => clk,
