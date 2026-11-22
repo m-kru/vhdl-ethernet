@@ -174,6 +174,29 @@ begin
       severity failure;
 
     --
+    -- Missing idle word between frames
+    --
+    ck := clock(ck, XGMII_START_WORD, b"0001");
+    ck := clock(ck, XGMII_PREAMBLE_WORD, b"0000");
+    ck := clock(ck, x"FDFEFB07", b"0000"); -- Some ranom data
+    ck := clock(ck, XGMII_IDLE_BYTE & XGMII_IDLE_BYTE & XGMII_IDLE_BYTE & XGMII_TERMINATE_BYTE, b"1111");
+    assert no_errors(ck)
+      report "termination alone flagged an error" & LF & to_debug(ck)
+      severity failure;
+    ck := clock(ck, XGMII_START_WORD, b"0001");
+    assert ck.idle_no_interframe_gap = '1'
+      report "missing idle word between frames not detected" & LF & to_debug(ck)
+      severity failure;
+    ck := clock(ck, XGMII_PREAMBLE_WORD, b"0000");
+    assert ck.state = FRAME and ck.idle_no_interframe_gap = '1'
+      report "checker did not continue into the next frame with the gap error latched" & LF & to_debug(ck)
+      severity failure;
+    ck := reset_and_assert(ck);
+    assert ck.idle_no_interframe_gap = '0' and no_errors(ck)
+      report "reset did not clear the gap error" & LF & to_debug(ck)
+      severity failure;
+
+    --
     -- Frame size test with termination on each lane.
     --
     report "testing frame size with termination on each lane" severity note;
@@ -181,6 +204,9 @@ begin
       ck := clock(ck, XGMII_START_WORD, b"0001");
       assert ck.frame_size = 0
         report "start did not clear the previous frame size" & LF & to_debug(ck)
+        severity failure;
+      assert ck.idle_no_interframe_gap = '0'
+        report "start after an idle word flagged a gap error" & LF & to_debug(ck)
         severity failure;
       ck := clock(ck, XGMII_PREAMBLE_WORD, b"0000");
       assert ck.frame_size = 0

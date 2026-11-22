@@ -26,6 +26,7 @@ package xgmii_checker is
     idle_invalid_byte       : std_logic_vector(3 downto 0); -- Invalid byte value in idle state
     idle_invalid_ctrl       : std_logic_vector(3 downto 0); -- Invalid control bit value in idle state
     idle_start_byte_shift   : std_logic_vector(3 downto 1); -- Start byte detected on line other than 0
+    idle_no_interframe_gap  : std_logic; -- Start word occurred right after terminate word
     preamble_invalid_byte   : std_logic_vector(3 downto 0); -- Invalid preamble byte value
     preamble_invalid_ctrl   : std_logic_vector(3 downto 0); -- Invalid preamble control bit value
     preamble_invalid_sfd    : std_logic; -- Expected SFD value is invalid
@@ -73,6 +74,7 @@ package body xgmii_checker is
       idle_invalid_byte       => (others => '0'),
       idle_invalid_ctrl       => (others => '0'),
       idle_start_byte_shift   => (others => '0'),
+      idle_no_interframe_gap  => '0',
       preamble_invalid_byte   => (others => '0'),
       preamble_invalid_ctrl   => (others => '0'),
       preamble_invalid_sfd    => '0',
@@ -92,6 +94,7 @@ package body xgmii_checker is
       indent & "  idle_invalid_byte       => b""" & to_string(checker.idle_invalid_byte)       & """," & LF &
       indent & "  idle_invalid_ctrl       => b""" & to_string(checker.idle_invalid_ctrl)       & """," & LF &
       indent & "  idle_start_byte_shift   => b""" & to_string(checker.idle_start_byte_shift)   & """," & LF &
+      indent & "  idle_no_interframe_gap  => '"   & to_string(checker.idle_no_interframe_gap)  & "',"  & LF &
       indent & "  preamble_invalid_byte   => b""" & to_string(checker.preamble_invalid_byte)   & """," & LF &
       indent & "  preamble_invalid_ctrl   => b""" & to_string(checker.preamble_invalid_ctrl)   & """," & LF &
       indent & "  preamble_invalid_sfd    => '"   & to_string(checker.preamble_invalid_sfd)    & "',"  & LF &
@@ -108,6 +111,7 @@ package body xgmii_checker is
     return checker.idle_invalid_byte       = b"0000" and
            checker.idle_invalid_ctrl       = b"0000" and
            checker.idle_start_byte_shift   = b"000"  and
+           checker.idle_no_interframe_gap  = '0'     and
            checker.preamble_invalid_byte   = b"0000" and
            checker.preamble_invalid_ctrl   = b"0000" and
            checker.preamble_invalid_sfd    = '0'     and
@@ -176,6 +180,13 @@ package body xgmii_checker is
     end loop;
 
     if ctrl(0) = '1' and data(7 downto 0) = XGMII_START_BYTE then
+      if checker.prev_terminate then
+        ck.idle_no_interframe_gap := '1';
+        report ck.REPORT_PREFIX &
+          "no inter-frame gap, start word immediately after frame termination"
+          severity error;
+      end if;
+
       -- Lanes 1 to 3 shall carry preamble data
       for i in 1 to 3 loop
         if ctrl(i) /= '0' then
