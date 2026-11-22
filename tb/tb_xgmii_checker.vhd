@@ -114,6 +114,20 @@ begin
     assert ck.invalid_preamble_byte = b"0001"
       report "invalid preamble byte in second word not detected" & LF & to_debug(ck)
       severity failure;
+    assert ck.invalid_sfd = '0'
+      report "valid SFD flagged as invalid" & LF & to_debug(ck)
+      severity failure;
+    ck := reset_and_assert(ck);
+
+    --
+    -- Invalid SFD
+    --
+
+    ck := clock(ck, XGMII_START_WORD, b"0001");
+    ck := clock(ck, PREAMBLE_BYTE & PREAMBLE_BYTE & PREAMBLE_BYTE & PREAMBLE_BYTE, b"0000");
+    assert ck.invalid_sfd = '1'
+      report "invalid SFD not detected" & LF & to_debug(ck)
+      severity failure;
     ck := reset_and_assert(ck);
 
 

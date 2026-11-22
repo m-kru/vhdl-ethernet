@@ -19,7 +19,6 @@ package xgmii_checker is
     invalid_preamble_byte : std_logic_vector(3 downto 0); -- Invalid preamble byte value
     invalid_preamble_ctrl : std_logic_vector(3 downto 0); -- Invalid preamble control bit value
     invalid_sfd           : std_logic; -- Expected SFD value is invalid
-    invalid_idle          : std_logic; -- Invalid idle byte (/I/) value
     too_short_tx_ifg      : std_logic; -- Tx inter-frame gap is too short (< 9)
     too_short_rx_ifg      : std_logic; -- Rx inter-frame gap is too short (< 5)
     -- Internal elements
@@ -60,7 +59,6 @@ package body xgmii_checker is
       invalid_preamble_byte => (others => '0'),
       invalid_preamble_ctrl => (others => '0'),
       invalid_sfd           => '0',
-      invalid_idle          => '0',
       too_short_tx_ifg      => '0',
       too_short_rx_ifg      => '0',
       state => IDLE
@@ -78,7 +76,6 @@ package body xgmii_checker is
       indent & "  invalid_preamble_byte => b""" & to_string(checker.invalid_preamble_byte) & """," & LF &
       indent & "  invalid_preamble_ctrl => b""" & to_string(checker.invalid_preamble_ctrl) & """," & LF &
       indent & "  invalid_sfd           => '"  & to_string(checker.invalid_sfd)            & "'," & LF &
-      indent & "  invalid_idle          => '"  & to_string(checker.invalid_idle)           & "'," & LF &
       indent & "  too_short_tx_ifg      => '"  & to_string(checker.too_short_tx_ifg)       & "'," & LF &
       indent & "  too_short_rx_ifg      => '"  & to_string(checker.too_short_rx_ifg)       & "'," & LF &
       indent & "  state                 => "   & state_t'image(checker.state) & LF &
@@ -173,11 +170,19 @@ package body xgmii_checker is
     ctrl    : std_logic_vector( 3 downto 0)
   ) return xgmii_checker_t is
     variable ck : xgmii_checker_t(REPORT_PREFIX(checker.REPORT_PREFIX'range)) := checker;
+    constant sfd : std_logic_vector(7 downto 0) := data(31 downto 24);
   begin
-    -- Lane 3 shall contain the SFD
     for i in 0 to 2 loop
       ck := check_preamble_byte(ck, data(i * 8 + 7 downto i * 8), i);
     end loop;
+
+    if sfd /= SFD_BYTE then
+      ck.invalid_sfd := '1';
+      report ck.REPORT_PREFIX &
+        "invalid SFD on lane 3, got x""" & to_hstring(sfd) &
+        """, want x""" & to_hstring(SFD_BYTE) & """"
+        severity error;
+    end if;
 
     ck.state := FRAME;
     return ck;
