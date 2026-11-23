@@ -5,6 +5,9 @@
 library ieee;
   use ieee.std_logic_1164.all;
 
+library types;
+  use types.fstring.all;
+
 -- The mdio package contains types and subprograms useful for working with
 -- the MDIO (Management Data Input/Output) interface defined in the IEEE 802.3-2022 specification.
 --
@@ -65,7 +68,7 @@ package mdio is
   -- The serial_dir signal shall be used to properly multiplex the MDIO signal direction.
   type manager_t is record
     -- Configuration elements
-    REPORT_PREFIX   : string; -- Optional prefix used in report messages
+    REPORT_PREFIX   : fstr256_t; -- Optional prefix used in report messages
     PREAMBLE_LENGTH : natural;
     -- Output elements
     ready       : std_logic; -- Asserted when manager is ready to carry out a transaction
@@ -114,7 +117,7 @@ package body mdio is
     PREAMBLE_LENGTH : natural := PREAMBLE_LENGTH
   ) return manager_t is
     constant mgr : manager_t := (
-      REPORT_PREFIX   => REPORT_PREFIX,
+      REPORT_PREFIX   => make(REPORT_PREFIX),
       PREAMBLE_LENGTH => PREAMBLE_LENGTH,
       ready       => '1',
       mdc         => '0',
@@ -158,7 +161,7 @@ package body mdio is
         mgr.state := ST;
       end if;
 
-      report mgr.REPORT_PREFIX & "starting transaction, " &
+      report to_string(mgr.REPORT_PREFIX) & "starting transaction, " &
         "op_code => " & to_string(op_code) & ", " &
         "port_addr => " & to_string(port_addr) & ", " &
         "device_addr => " & to_string(device_addr) & ", " &

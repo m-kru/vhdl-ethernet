@@ -24,14 +24,17 @@ namespace eval vhdl::ethernet {
     # Management Data Input/Output Station Manager
     namespace eval mdio {
       proc src {} {
+        hbs::AddDep vhdl::types::fstring::src
+
         hbs::SetLib "lethernet"
-        hbs::SetStd 2019
         hbs::AddFile mdio.vhd
       }
 
       proc tb {} {
         hbs::SetTool "nvc"
-        hbs::AddPostElabCb hbs::SetArgPrefix "--messages=compact"
+        if {$hbs::Tool eq "nvc"} {
+          hbs::AddPostElabCb hbs::SetArgPrefix "--messages=compact"
+        }
         src
 
         hbs::SetLib ""
