@@ -62,7 +62,7 @@ begin
       wait for CLK_PERIOD;
       byte := DST_MAC(7 + i * 8 downto i * 8);
       assert gtt.txd = byte
-        report i'image & ": invalid byte, got x""" & to_hstring(gtt.txd) & """, want x""" & to_hstring(byte) & """"
+        report to_string(i) & ": invalid byte, got x""" & to_hstring(gtt.txd) & """, want x""" & to_hstring(byte) & """"
         severity failure;
     end loop;
 
@@ -71,7 +71,7 @@ begin
       wait for CLK_PERIOD;
       byte := SRC_MAC(7 + i * 8 downto i * 8);
       assert gtt.txd = byte
-        report i'image & ": invalid byte, got x""" & to_hstring(gtt.txd) & """, want x""" & to_hstring(byte) & """"
+        report to_string(i) & ": invalid byte, got x""" & to_hstring(gtt.txd) & """, want x""" & to_hstring(byte) & """"
         severity failure;
     end loop;
 

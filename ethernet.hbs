@@ -49,16 +49,18 @@ namespace eval vhdl::ethernet {
     # GMII Tx path tester
     namespace eval gmii_tx_tester {
       proc src {} {
+        hbs::AddDep vhdl::types::fstring::src
         hbs::AddDep vhdl::ethernet::crc::src
 
         hbs::SetLib "lethernet"
-        hbs::SetStd 2019
         hbs::AddFile gmii_tx_tester.vhd
       }
 
       proc tb {} {
         hbs::SetTool "nvc"
-        hbs::AddPostElabCb hbs::SetArgPrefix "--messages=compact"
+        if {$hbs::Tool eq "nvc"} {
+          hbs::AddPostElabCb hbs::SetArgPrefix "--messages=compact"
+        }
         src
 
         hbs::SetLib ""
