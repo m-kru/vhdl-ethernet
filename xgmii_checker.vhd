@@ -47,20 +47,20 @@ package xgmii_checker is
     REPORT_PREFIX : string := "ethernet: xgmii_checker: "
   ) return xgmii_checker_t;
 
-  function to_debug (checker : xgmii_checker_t; indent_level : natural := 0) return string;
+  function to_debug (chkr : xgmii_checker_t; indent_level : natural := 0) return string;
 
   -- Returns true when all error flags are clear.
-  function no_errors (checker : xgmii_checker_t) return boolean;
+  function no_errors (chkr : xgmii_checker_t) return boolean;
 
   -- Clears all error flags and the frame size and returns to IDLE, preserving the report prefix.
-  function reset (checker : xgmii_checker_t) return xgmii_checker_t;
+  function reset (chkr : xgmii_checker_t) return xgmii_checker_t;
 
   -- Clocks xgmii checker state
   function clock (
-    checker : xgmii_checker_t;
-    data    : std_logic_vector(31 downto 0);
-    ctrl    : std_logic_vector( 3 downto 0);
-    clear   : std_logic := '0'
+    chkr  : xgmii_checker_t;
+    data  : std_logic_vector(31 downto 0);
+    ctrl  : std_logic_vector( 3 downto 0);
+    clear : std_logic := '0'
   ) return xgmii_checker_t;
 
 end package;
@@ -89,51 +89,52 @@ package body xgmii_checker is
   end function;
 
 
-  function to_debug (checker : xgmii_checker_t; indent_level : natural := 0) return string is
+  function to_debug (chkr : xgmii_checker_t; indent_level : natural := 0) return string is
     variable indent : string(1 to 2 * indent_level) := (others => ' ');
   begin
     return "(" & LF &
-      indent & "  REPORT_PREFIX           => """  & to_string(checker.REPORT_PREFIX)           & """," & LF &
-      indent & "  idle_invalid_byte       => b""" & to_string(checker.idle_invalid_byte)       & """," & LF &
-      indent & "  idle_invalid_ctrl       => b""" & to_string(checker.idle_invalid_ctrl)       & """," & LF &
-      indent & "  idle_start_byte_shift   => b""" & to_string(checker.idle_start_byte_shift)   & """," & LF &
-      indent & "  idle_no_interframe_gap  => '"   & to_string(checker.idle_no_interframe_gap)  & "',"  & LF &
-      indent & "  preamble_invalid_byte   => b""" & to_string(checker.preamble_invalid_byte)   & """," & LF &
-      indent & "  preamble_invalid_ctrl   => b""" & to_string(checker.preamble_invalid_ctrl)   & """," & LF &
-      indent & "  preamble_invalid_sfd    => '"   & to_string(checker.preamble_invalid_sfd)    & "',"  & LF &
-      indent & "  frame_invalid_terminate => b""" & to_string(checker.frame_invalid_terminate) & """," & LF &
-      indent & "  frame_size              => "    & to_string(checker.frame_size)              & ","   & LF &
-      indent & "  state                   => "    & state_t'image(checker.state)               & ","   & LF &
-      indent & "  prev_terminate          => "    & boolean'image(checker.prev_terminate)      & LF &
+      indent & "  REPORT_PREFIX           => """  & to_string(chkr.REPORT_PREFIX)           & """," & LF &
+      indent & "  idle_invalid_byte       => b""" & to_string(chkr.idle_invalid_byte)       & """," & LF &
+      indent & "  idle_invalid_ctrl       => b""" & to_string(chkr.idle_invalid_ctrl)       & """," & LF &
+      indent & "  idle_start_byte_shift   => b""" & to_string(chkr.idle_start_byte_shift)   & """," & LF &
+      indent & "  idle_no_interframe_gap  => '"   & to_string(chkr.idle_no_interframe_gap)  & "',"  & LF &
+      indent & "  preamble_invalid_byte   => b""" & to_string(chkr.preamble_invalid_byte)   & """," & LF &
+      indent & "  preamble_invalid_ctrl   => b""" & to_string(chkr.preamble_invalid_ctrl)   & """," & LF &
+      indent & "  preamble_invalid_sfd    => '"   & to_string(chkr.preamble_invalid_sfd)    & "',"  & LF &
+      indent & "  frame_invalid_terminate => b""" & to_string(chkr.frame_invalid_terminate) & """," & LF &
+      indent & "  frame_size              => "    & to_string(chkr.frame_size)              & ","   & LF &
+      indent & "  state                   => "    & state_t'image(chkr.state)               & ","   & LF &
+      indent & "  prev_terminate          => "    & boolean'image(chkr.prev_terminate)      & LF &
       indent & ")";
   end function;
 
 
-  function no_errors (checker : xgmii_checker_t) return boolean is
+  function no_errors (chkr : xgmii_checker_t) return boolean is
   begin
-    return checker.idle_invalid_byte       = b"0000" and
-           checker.idle_invalid_ctrl       = b"0000" and
-           checker.idle_start_byte_shift   = b"000"  and
-           checker.idle_no_interframe_gap  = '0'     and
-           checker.preamble_invalid_byte   = b"0000" and
-           checker.preamble_invalid_ctrl   = b"0000" and
-           checker.preamble_invalid_sfd    = '0'     and
-           checker.frame_invalid_terminate = b"0000";
+    return
+      chkr.idle_invalid_byte       = b"0000" and
+      chkr.idle_invalid_ctrl       = b"0000" and
+      chkr.idle_start_byte_shift   = b"000"  and
+      chkr.idle_no_interframe_gap  = '0'     and
+      chkr.preamble_invalid_byte   = b"0000" and
+      chkr.preamble_invalid_ctrl   = b"0000" and
+      chkr.preamble_invalid_sfd    = '0'     and
+      chkr.frame_invalid_terminate = b"0000";
   end function;
 
 
-  function reset (checker : xgmii_checker_t) return xgmii_checker_t is
+  function reset (chkr : xgmii_checker_t) return xgmii_checker_t is
   begin
-    return init(checker.REPORT_PREFIX);
+    return init(chkr.REPORT_PREFIX);
   end function;
 
 
   function check_idle_byte (
-    checker : xgmii_checker_t;
-    byte    : std_logic_vector(7 downto 0);
-    lane    : natural
+    chkr : xgmii_checker_t;
+    byte : std_logic_vector(7 downto 0);
+    lane : natural
   ) return xgmii_checker_t is
-    variable ck : xgmii_checker_t := checker;
+    variable ck : xgmii_checker_t := chkr;
   begin
     if byte /= XGMII_IDLE_BYTE then
       ck.idle_invalid_byte(lane) := '1';
@@ -147,11 +148,11 @@ package body xgmii_checker is
 
 
   function check_preamble_byte (
-    checker : xgmii_checker_t;
-    byte    : std_logic_vector(7 downto 0);
-    lane    : natural
+    chkr : xgmii_checker_t;
+    byte : std_logic_vector(7 downto 0);
+    lane : natural
   ) return xgmii_checker_t is
-    variable ck : xgmii_checker_t := checker;
+    variable ck : xgmii_checker_t := chkr;
   begin
     if byte /= PREAMBLE_BYTE then
       ck.preamble_invalid_byte(lane) := '1';
@@ -165,11 +166,11 @@ package body xgmii_checker is
 
 
   function clock_idle (
-    checker : xgmii_checker_t;
-    data    : std_logic_vector(31 downto 0);
-    ctrl    : std_logic_vector( 3 downto 0)
+    chkr : xgmii_checker_t;
+    data : std_logic_vector(31 downto 0);
+    ctrl : std_logic_vector( 3 downto 0)
   ) return xgmii_checker_t is
-    variable ck : xgmii_checker_t := checker;
+    variable ck : xgmii_checker_t := chkr;
     variable byte : std_logic_vector(7 downto 0);
   begin
     -- Start byte shift detection
@@ -183,7 +184,7 @@ package body xgmii_checker is
     end loop;
 
     if ctrl(0) = '1' and data(7 downto 0) = XGMII_START_BYTE then
-      if checker.prev_terminate then
+      if chkr.prev_terminate then
         ck.idle_no_interframe_gap := '1';
         report to_string(ck.REPORT_PREFIX) &
           "no inter-frame gap, start word immediately after frame termination"
@@ -224,11 +225,11 @@ package body xgmii_checker is
 
 
   function clock_preamble (
-    checker : xgmii_checker_t;
-    data    : std_logic_vector(31 downto 0);
-    ctrl    : std_logic_vector( 3 downto 0)
+    chkr : xgmii_checker_t;
+    data : std_logic_vector(31 downto 0);
+    ctrl : std_logic_vector( 3 downto 0)
   ) return xgmii_checker_t is
-    variable ck : xgmii_checker_t := checker;
+    variable ck : xgmii_checker_t := chkr;
     constant sfd : std_logic_vector(7 downto 0) := data(31 downto 24);
   begin
     for i in 0 to 2 loop
@@ -249,11 +250,11 @@ package body xgmii_checker is
 
 
   function clock_frame (
-    checker : xgmii_checker_t;
-    data    : std_logic_vector(31 downto 0);
-    ctrl    : std_logic_vector( 3 downto 0)
+    chkr : xgmii_checker_t;
+    data : std_logic_vector(31 downto 0);
+    ctrl : std_logic_vector( 3 downto 0)
   ) return xgmii_checker_t is
-    variable ck : xgmii_checker_t := checker;
+    variable ck : xgmii_checker_t := chkr;
     variable byte : std_logic_vector(7 downto 0);
   begin
     for i in ctrl'reverse_range loop
@@ -308,26 +309,26 @@ package body xgmii_checker is
 
 
   function clock (
-    checker : xgmii_checker_t;
-    data    : std_logic_vector(31 downto 0);
-    ctrl    : std_logic_vector( 3 downto 0);
-    clear   : std_logic := '0'
+    chkr  : xgmii_checker_t;
+    data  : std_logic_vector(31 downto 0);
+    ctrl  : std_logic_vector( 3 downto 0);
+    clear : std_logic := '0'
   ) return xgmii_checker_t is
-    variable ck : xgmii_checker_t := checker;
+    variable ck : xgmii_checker_t := chkr;
   begin
     if clear = '1' then
-      return reset(checker);
+      return reset(chkr);
     end if;
 
     case ck.state is
-      when IDLE           => ck := clock_idle           (checker, data, ctrl);
-      when PREAMBLE       => ck := clock_preamble       (checker, data, ctrl);
-      when FRAME          => ck := clock_frame          (checker, data, ctrl);
-      --when INTERFRAME_GAP => ck := clock_interframe_gap (checker, data, ctrl);
-      when others => report "unimplemented state " & state_t'image(checker.state) severity failure;
+      when IDLE           => ck := clock_idle           (chkr, data, ctrl);
+      when PREAMBLE       => ck := clock_preamble       (chkr, data, ctrl);
+      when FRAME          => ck := clock_frame          (chkr, data, ctrl);
+      --when INTERFRAME_GAP => ck := clock_interframe_gap (chkr, data, ctrl);
+      when others => report "unimplemented state " & state_t'image(chkr.state) severity failure;
     end case;
 
-    ck.prev_terminate := checker.state = FRAME and ck.state = IDLE;
+    ck.prev_terminate := chkr.state = FRAME and ck.state = IDLE;
     return ck;
   end function;
 
