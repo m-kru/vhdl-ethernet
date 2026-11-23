@@ -1,6 +1,9 @@
 library ieee;
   use ieee.std_logic_1164.all;
 
+library types;
+  use types.fstring.all;
+
 library lethernet;
   use lethernet.ethernet.all;
   use lethernet.xgmii_checker.all;
@@ -14,7 +17,7 @@ begin
   main : process
     constant PREFIX : string := "checker prefix: ";
     constant CK_NO_ERRORS : xgmii_checker_t := init(PREFIX);
-    variable ck : xgmii_checker_t(REPORT_PREFIX(CK_NO_ERRORS.REPORT_PREFIX'range)) := CK_NO_ERRORS;
+    variable ck : xgmii_checker_t := CK_NO_ERRORS;
     variable last_data : std_logic_vector(31 downto 0);
     variable last_ctrl : std_logic_vector(3 downto 0);
 
@@ -28,7 +31,7 @@ begin
     end function;
 
   begin
-    assert CK_NO_ERRORS.REPORT_PREFIX = PREFIX
+    assert to_string(CK_NO_ERRORS.REPORT_PREFIX) = PREFIX
       report "init did not preserve the configured report prefix"
       severity failure;
     assert not CK_NO_ERRORS.prev_terminate

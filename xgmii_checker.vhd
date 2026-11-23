@@ -1,5 +1,8 @@
-library ieee;
+library  ieee;
   use ieee.std_logic_1164.all;
+
+library types;
+  use types.fstring.all;
 
 library lethernet;
   use lethernet.ethernet.all;
@@ -20,7 +23,7 @@ package xgmii_checker is
   -- It also does not verify whether the FCS is correct.
   type xgmii_checker_t is record
     -- Configuration elements
-    REPORT_PREFIX : string; -- Optional REPORT_PREFIX used in report messages.
+    REPORT_PREFIX : fstr256_t; -- Optional REPORT_PREFIX used in report messages.
 
     -- Detected error elements
     idle_invalid_byte       : std_logic_vector(3 downto 0); -- Invalid byte value in idle state
@@ -70,7 +73,7 @@ package body xgmii_checker is
   ) return xgmii_checker_t is
   begin
     return (
-      REPORT_PREFIX           => REPORT_PREFIX,
+      REPORT_PREFIX           => make(REPORT_PREFIX),
       idle_invalid_byte       => (others => '0'),
       idle_invalid_ctrl       => (others => '0'),
       idle_start_byte_shift   => (others => '0'),
@@ -90,7 +93,7 @@ package body xgmii_checker is
     variable indent : string(1 to 2 * indent_level) := (others => ' ');
   begin
     return "(" & LF &
-      indent & "  REPORT_PREFIX           => """  & checker.REPORT_PREFIX                      & """," & LF &
+      indent & "  REPORT_PREFIX           => """  & to_string(checker.REPORT_PREFIX)           & """," & LF &
       indent & "  idle_invalid_byte       => b""" & to_string(checker.idle_invalid_byte)       & """," & LF &
       indent & "  idle_invalid_ctrl       => b""" & to_string(checker.idle_invalid_ctrl)       & """," & LF &
       indent & "  idle_start_byte_shift   => b""" & to_string(checker.idle_start_byte_shift)   & """," & LF &
@@ -130,11 +133,11 @@ package body xgmii_checker is
     byte    : std_logic_vector(7 downto 0);
     lane    : natural
   ) return xgmii_checker_t is
-    variable ck : xgmii_checker_t(REPORT_PREFIX(checker.REPORT_PREFIX'range)) := checker;
+    variable ck : xgmii_checker_t := checker;
   begin
     if byte /= XGMII_IDLE_BYTE then
       ck.idle_invalid_byte(lane) := '1';
-      report ck.REPORT_PREFIX &
+      report to_string(ck.REPORT_PREFIX) &
         "invalid idle byte on lane " & to_string(lane) &
         ", got x""" & to_hstring(byte) & """, want x""" & to_hstring(XGMII_IDLE_BYTE) & """"
         severity error;
@@ -148,11 +151,11 @@ package body xgmii_checker is
     byte    : std_logic_vector(7 downto 0);
     lane    : natural
   ) return xgmii_checker_t is
-    variable ck : xgmii_checker_t(REPORT_PREFIX(checker.REPORT_PREFIX'range)) := checker;
+    variable ck : xgmii_checker_t := checker;
   begin
     if byte /= PREAMBLE_BYTE then
       ck.preamble_invalid_byte(lane) := '1';
-      report ck.REPORT_PREFIX &
+      report to_string(ck.REPORT_PREFIX) &
         "invalid preamble byte on lane " & to_string(lane) &
         ", got x""" & to_hstring(byte) & """, want x""" & to_hstring(PREAMBLE_BYTE) & """"
         severity error;
@@ -166,14 +169,14 @@ package body xgmii_checker is
     data    : std_logic_vector(31 downto 0);
     ctrl    : std_logic_vector( 3 downto 0)
   ) return xgmii_checker_t is
-    variable ck : xgmii_checker_t(REPORT_PREFIX(checker.REPORT_PREFIX'range)) := checker;
+    variable ck : xgmii_checker_t := checker;
     variable byte : std_logic_vector(7 downto 0);
   begin
     -- Start byte shift detection
     for i in 1 to 3 loop
       if ctrl(i) = '1' and data(i * 8 + 7 downto i * 8) = XGMII_START_BYTE then
         ck.idle_start_byte_shift(i) := '1';
-        report ck.REPORT_PREFIX &
+        report to_string(ck.REPORT_PREFIX) &
           "start byte detected on lane " & to_string(i)
           severity error;
       end if;
@@ -182,7 +185,7 @@ package body xgmii_checker is
     if ctrl(0) = '1' and data(7 downto 0) = XGMII_START_BYTE then
       if checker.prev_terminate then
         ck.idle_no_interframe_gap := '1';
-        report ck.REPORT_PREFIX &
+        report to_string(ck.REPORT_PREFIX) &
           "no inter-frame gap, start word immediately after frame termination"
           severity error;
       end if;
@@ -191,7 +194,7 @@ package body xgmii_checker is
       for i in 1 to 3 loop
         if ctrl(i) /= '0' then
           ck.preamble_invalid_ctrl(i) := '1';
-          report ck.REPORT_PREFIX &
+          report to_string(ck.REPORT_PREFIX) &
             "invalid preamble control on lane " & to_string(i) &
             ", got '" & to_string(ctrl(i)) & "', want '0'"
             severity error;
@@ -205,7 +208,7 @@ package body xgmii_checker is
       for i in ctrl'range loop
         if ctrl(i) /= '1' then
           ck.idle_invalid_ctrl(i) := '1';
-          report ck.REPORT_PREFIX &
+          report to_string(ck.REPORT_PREFIX) &
             "control bit " & to_string(i) & ", invalid value in idle state, " &
             "got '" & to_string(ctrl(i)) & "' want '1'"
             severity error;
@@ -225,7 +228,7 @@ package body xgmii_checker is
     data    : std_logic_vector(31 downto 0);
     ctrl    : std_logic_vector( 3 downto 0)
   ) return xgmii_checker_t is
-    variable ck : xgmii_checker_t(REPORT_PREFIX(checker.REPORT_PREFIX'range)) := checker;
+    variable ck : xgmii_checker_t := checker;
     constant sfd : std_logic_vector(7 downto 0) := data(31 downto 24);
   begin
     for i in 0 to 2 loop
@@ -234,7 +237,7 @@ package body xgmii_checker is
 
     if sfd /= SFD_BYTE then
       ck.preamble_invalid_sfd := '1';
-      report ck.REPORT_PREFIX &
+      report to_string(ck.REPORT_PREFIX) &
         "invalid SFD on lane 3, got x""" & to_hstring(sfd) &
         """, want x""" & to_hstring(SFD_BYTE) & """"
         severity error;
@@ -250,7 +253,7 @@ package body xgmii_checker is
     data    : std_logic_vector(31 downto 0);
     ctrl    : std_logic_vector( 3 downto 0)
   ) return xgmii_checker_t is
-    variable ck : xgmii_checker_t(REPORT_PREFIX(checker.REPORT_PREFIX'range)) := checker;
+    variable ck : xgmii_checker_t := checker;
     variable byte : std_logic_vector(7 downto 0);
   begin
     for i in ctrl'reverse_range loop
@@ -262,25 +265,25 @@ package body xgmii_checker is
         elsif ctrl(i) = '1' then
           if byte = XGMII_TERMINATE_BYTE then
             ck.state := IDLE;
-            report ck.REPORT_PREFIX &
+            report to_string(ck.REPORT_PREFIX) &
               "frame terminated correctly with x""" & to_hstring(byte) &
               """ on lane " & to_string(i) &
               ", frame size = " & to_string(ck.frame_size)
               severity note;
           elsif byte = XGMII_TRANSMIT_ERROR_BYTE then
-            report ck.REPORT_PREFIX &
+            report to_string(ck.REPORT_PREFIX) &
               "transmit error byte detected on lane " & to_string(i)
               severity note;
           else
             -- According to clause 46.1.7.5.3 invalid control byte during frame shall terminate.
             ck.state := IDLE;
-            report ck.REPORT_PREFIX &
+            report to_string(ck.REPORT_PREFIX) &
               "frame terminated incorrectly with x""" & to_hstring(byte) &
               """ on lane " & to_string(i) &
               ", frame size = " & to_string(ck.frame_size)
               severity note;
             ck.frame_invalid_terminate(i) := '1';
-            report ck.REPORT_PREFIX &
+            report to_string(ck.REPORT_PREFIX) &
               "invalid frame control byte on lane " & to_string(i) &
               ", got x""" & to_hstring(byte) & """"
               severity error;
@@ -292,7 +295,7 @@ package body xgmii_checker is
             ck := check_idle_byte(ck, byte, i);
           end if;
         else
-          report ck.REPORT_PREFIX &
+          report to_string(ck.REPORT_PREFIX) &
             "control bit " & to_string(i) & ", invalid value in idle state, " &
             "got '" & to_string(ctrl(i)) & "' want '1'"
             severity error;
@@ -310,7 +313,7 @@ package body xgmii_checker is
     ctrl    : std_logic_vector( 3 downto 0);
     clear   : std_logic := '0'
   ) return xgmii_checker_t is
-    variable ck : xgmii_checker_t(REPORT_PREFIX(checker.REPORT_PREFIX'range)) := checker;
+    variable ck : xgmii_checker_t := checker;
   begin
     if clear = '1' then
       return reset(checker);
