@@ -73,7 +73,7 @@ package body xgmii_checker is
   ) return xgmii_checker_t is
   begin
     return (
-      REPORT_PREFIX           => make(REPORT_PREFIX),
+      REPORT_PREFIX           => to_fstr256(REPORT_PREFIX),
       idle_invalid_byte       => (others => '0'),
       idle_invalid_ctrl       => (others => '0'),
       idle_start_byte_shift   => (others => '0'),

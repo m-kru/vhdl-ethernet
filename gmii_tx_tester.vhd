@@ -71,7 +71,7 @@ package body gmii_tx_tester is
     crc   : std_logic_vector(31 downto 0) := (others => '1')
   ) return gmii_tx_tester_t is
     constant gtt : gmii_tx_tester_t := (
-      REPORT_PREFIX => make(REPORT_PREFIX),
+      REPORT_PREFIX => to_fstr256(REPORT_PREFIX),
       tx_en => tx_en,
       tx_er => tx_er,
       txd   => txd,

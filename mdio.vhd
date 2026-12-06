@@ -117,7 +117,7 @@ package body mdio is
     PREAMBLE_LENGTH : natural := PREAMBLE_LENGTH
   ) return manager_t is
     constant mgr : manager_t := (
-      REPORT_PREFIX   => make(REPORT_PREFIX),
+      REPORT_PREFIX   => to_fstr256(REPORT_PREFIX),
       PREAMBLE_LENGTH => PREAMBLE_LENGTH,
       ready       => '1',
       mdc         => '0',
