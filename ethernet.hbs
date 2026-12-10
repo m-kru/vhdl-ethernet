@@ -80,7 +80,7 @@ namespace eval vhdl::ethernet {
       hbs::AddDep vhdl::ethernet::pkg::src
 
       hbs::SetLib "lethernet"
-      hbs::AddFile xgmii_checker.vhd
+      hbs::AddFile xgmii/xgmii_checker.vhd
     }
 
     proc tb {} {
@@ -105,7 +105,7 @@ namespace eval vhdl::ethernet {
     proc src {} {
       hbs::AddDep vhdl::amba5::axi-stream::pkg::src
       hbs::SetLib "lethernet"
-      hbs::AddFile xgmii_rx.vhd
+      hbs::AddFile xgmii/xgmii_rx.vhd
     }
 
     proc tb_valid_frame {} {
@@ -133,7 +133,7 @@ namespace eval vhdl::ethernet {
       hbs::AddDep vhdl::amba5::axi-stream::pkg::src
 
       hbs::SetLib "lethernet"
-      hbs::AddFile xgmii_tx.vhd
+      hbs::AddFile xgmii/xgmii_tx.vhd
     }
 
     proc tb_transmit {} {
